@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自立サポートアプリ</title>
+    <link rel="icon" href="support_app_icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="support_app_icon.png">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* 全体の基本デザイン */
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background-color: #4CAF50;
+            color: white;
+            padding: 15px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        h1, h2 { margin: 0; }
+        .container {
+            padding: 15px;
+            max-width: 600px;
+            margin: 0 auto;
+            padding-bottom: 80px; /* 下部リンクのための余白 */
+        }
+        
+        /* セクションごとのデザイン */
+        .section-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 10px;
+        }
+        input, select, button {
+            padding: 10px;
+            margin-top: 5px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            font-size: 16px;
+        }
+        button {
+            background-color: #2196F3;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { opacity: 0.9; }
+        .btn-complete { background-color: #FF9800; width: 100%; margin-top: 10px; }
+        .btn-delete { background-color: #f44336; padding: 5px 10px; font-size: 12px; }
+        .btn-reward { background-color: #9C27B0; }
+
+        /* リストのデザイン */
+        ul { list-style: none; padding: 0; margin: 0; }
+        li {
+            border-bottom: 1px solid #eee;
+            padding: 10px 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .badge {
+            background-color: #e0e0e0;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-left: 5px;
+        }
+
+        /* 外部アプリリンク */
+        .app-link {
+            display: block;
+            background-color: #FF5722;
+            color: white;
+            text-align: center;
+            padding: 15px;
+            text-decoration: none;
+            font-weight: bold;
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+        }
+
+        /* グラフエリア */
+        #chart-container {
+            position: relative;
+            height: 200px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>自立サポート</h1>
+        <h2>現在のポイント: <span id="total-points">0</span> pt</h2>
+    </header>
+
+    <div class="container">
+        
+        <div class="section-card">
+            <h3>タスクを追加</h3>
+            <div class="form-group">
+                <input type="text" id="task-name" placeholder="やること（例：部屋の掃除）">
+                <select id="task-type">
+                    <option value="routine">ルーチン（何回もやる）</option>
+                    <option value="one-off">1回だけ</option>
+                </select>
+                <input type="number" id="task-points" placeholder="達成ポイント（例：10）">
+                <button onclick="addTask()">リストに登録</button>
+            </div>
+            
+            <h3>やることリスト</h3>
+            <ul id="task-list"></ul>
+        </div>
+
+        <div class="section-card">
+            <h3>ご褒美を追加</h3>
+            <div class="form-group">
+                <input type="text" id="reward-name" placeholder="ご褒美（例：ゲーム1時間）">
+                <input type="number" id="reward-cost" placeholder="消費ポイント（例：50）">
+                <button onclick="addReward()">ご褒美を登録</button>
+            </div>
+            
+            <h3>ご褒美リスト</h3>
+            <ul id="reward-list"></ul>
+        </div>
+
+        <div class="section-card">
+            <h3>AIにやり方を聞く</h3>
+            <div class="form-group">
+                <select id="ai-category">
+                    <option value="掃除・整理のコツ">掃除・整理のコツ</option>
+                    <option value="生活の知恵">生活の知恵</option>
+                    <option value="筋トレ">筋トレ</option>
+                </select>
+                <button onclick="askAI()">AIにアドバイスをもらう</button>
+            </div>
+            <div id="ai-response-area" style="display:none; background:#e3f2fd; padding:10px; border-radius:5px; margin-top:10px;">
+                <p id="ai-text"></p>
+                <button onclick="saveToWisdomBag()" style="background:#4CAF50;">知恵袋に保存</button>
+            </div>
+
+            <h3>知恵袋（保存したアドバイス）</h3>
+            <ul id="wisdom-list"></ul>
+        </div>
+
+        <div class="section-card">
+            <h3>がんばりの記録</h3>
+            <div id="chart-container">
+                <canvas id="activityChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <a href="cooking_app_link.html" class="app-link">🍳 料理サポートアプリへ移動</a>
+
+    <script>
+        // 読み込み速度や表示の不具合を防ぐため、HTMLが完全に読み込まれてからJSを実行します
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- アプリのデータ管理（初期値） ---
+            let totalPoints = 0;
+            let comboCount = 0;
+            let tasks = [];
+            let rewards = [];
+            let wisdoms = [];
+            let dailyStats = { dates: ['今日'], taskCounts: [0], earnedPoints: [0] };
+            let chartInstance = null;
+
+            // --- UIの更新関数 ---
+            function updateUI() {
+                document.getElementById('total-points').textContent = totalPoints;
+                renderTasks();
+                renderRewards();
+                renderWisdoms();
+                renderChart();
+            }
+
+            // --- タスク関連の機能 ---
+            window.addTask = function() {
+                const name = document.getElementById('task-name').value;
+                const type = document.getElementById('task-type').value;
+                const points = parseInt(document.getElementById('task-points').value);
+
+                if (name && points) {
+                    tasks.push({ id: Date.now(), name, type, points });
+                    document.getElementById('task-name').value = '';
+                    document.getElementById('task-points').value = '';
+                    updateUI();
+                } else {
+                    alert('タスク名とポイントを両方入力してね！');
+                }
+            };
+
+            window.completeTask = function(id) {
+                const taskIndex = tasks.findIndex(t => t.id === id);
+                if (taskIndex === -1) return;
+                
+                const task = tasks[taskIndex];
+                let earned = task.points;
+
+                // コンボ判定（連続でやったかユーザーに聞く）
+                const isCombo = confirm('ひと息つかずに連続してタスクをこなした？\n「OK」ならコンボボーナス！');
+                if (isCombo) {
+                    comboCount++;
+                    earned += (comboCount * 5); // 連続するほどボーナス増加
+                    alert(`すごい！${comboCount}連続コンボ！ボーナス追加！`);
+                } else {
+                    comboCount = 0; // 途切れたらリセット
+                }
+
+                totalPoints += earned;
+                
+                // 統計データの更新（簡易版：常に「今日」に加算）
+                dailyStats.taskCounts[0]++;
+                dailyStats.earnedPoints[0] += earned;
+
+                // 1回きりのタスクなら削除
+                if (task.type === 'one-off') {
+                    tasks.splice(taskIndex, 1);
+                }
+                updateUI();
+            };
+
+            window.deleteTask = function(id) {
+                tasks = tasks.filter(t => t.id !== id);
+                updateUI();
+            };
+
+            function renderTasks() {
+                const list = document.getElementById('task-list');
+                list.innerHTML = '';
+                tasks.forEach(task => {
+                    const li = document.createElement('li');
+                    const typeLabel = task.type === 'routine' ? '🔄 ルーチン' : '🎯 1回のみ';
+                    li.innerHTML = `
+                        <div class="item-header">
+                            <span><strong>${task.name}</strong> <span class="badge">${typeLabel}</span></span>
+                            <button class="btn-delete" onclick="deleteTask(${task.id})">削除</button>
+                        </div>
+                        <button class="btn-complete" onclick="completeTask(${task.id})">${task.points}pt ゲット！</button>
+                    `;
+                    list.appendChild(li);
+                });
+            }
+
+            // --- ご褒美関連の機能 ---
+            window.addReward = function() {
+                const name = document.getElementById('reward-name').value;
+                const cost = parseInt(document.getElementById('reward-cost').value);
+
+                if (name && cost) {
+                    rewards.push({ id: Date.now(), name, cost });
+                    document.getElementById('reward-name').value = '';
+                    document.getElementById('reward-cost').value = '';
+                    updateUI();
+                } else {
+                    alert('ご褒美名と消費ポイントを入力してね！');
+                }
+            };
+
+            window.claimReward = function(id) {
+                const reward = rewards.find(r => r.id === id);
+                if (reward) {
+                    if (totalPoints >= reward.cost) {
+                        totalPoints -= reward.cost;
+                        alert(`「${reward.name}」をゲット！楽しんでね！`);
+                        updateUI();
+                    } else {
+                        alert('ポイントが足りないみたい。もう少しタスクを頑張ろう！');
+                    }
+                }
+            };
+
+            window.deleteReward = function(id) {
+                rewards = rewards.filter(r => r.id !== id);
+                updateUI();
+            };
+
+            function renderRewards() {
+                const list = document.getElementById('reward-list');
+                list.innerHTML = '';
+                rewards.forEach(reward => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `
+                        <div class="item-header">
+                            <span><strong>${reward.name}</strong> (${reward.cost}pt 消費)</span>
+                            <button class="btn-delete" onclick="deleteReward(${reward.id})">削除</button>
+                        </div>
+                        <button class="btn-reward" onclick="claimReward(${reward.id})" style="width:100%; margin-top:10px;">ご褒美をもらう</button>
+                    `;
+                    list.appendChild(li);
+                });
+            }
+
+            // --- AI＆知恵袋関連の機能 ---
+            let currentAiAdvice = '';
+
+            window.askAI = function() {
+                const category = document.getElementById('ai-category').value;
+                // ※本来はここでAIに通信しますが、今回はダミーの返答を表示します
+                currentAiAdvice = `【${category}のアドバイス】\nまずは目に付く大きなものから片付けると達成感が出やすいよ！無理せず少しずつ進めよう！`;
+                
+                document.getElementById('ai-text').innerText = currentAiAdvice;
+                document.getElementById('ai-response-area').style.display = 'block';
+            };
+
+            window.saveToWisdomBag = function() {
+                if (currentAiAdvice) {
+                    wisdoms.push({ id: Date.now(), text: currentAiAdvice });
+                    document.getElementById('ai-response-area').style.display = 'none';
+                    currentAiAdvice = '';
+                    updateUI();
+                }
+            };
+
+            window.deleteWisdom = function(id) {
+                wisdoms = wisdoms.filter(w => w.id !== id);
+                updateUI();
+            };
+
+            function renderWisdoms() {
+                const list = document.getElementById('wisdom-list');
+                list.innerHTML = '';
+                wisdoms.forEach(wisdom => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `
+                        <div class="item-header">
+                            <span style="font-size:14px; white-space:pre-wrap;">${wisdom.text}</span>
+                            <button class="btn-delete" onclick="deleteWisdom(${wisdom.id})">削除</button>
+                        </div>
+                    `;
+                    list.appendChild(li);
+                });
+            }
+
+            // --- グラフ表示機能（Chart.jsを使用） ---
+            function renderChart() {
+                const ctx = document.getElementById('activityChart').getContext('2d');
+                
+                // 既存のグラフがあれば一度消去（画面のちらつき防止）
+                if (chartInstance) {
+                    chartInstance.destroy();
+                }
+
+                chartInstance = new Chart(ctx, {
+                    type: 'bar', // 棒グラフ
+                    data: {
+                        labels: dailyStats.dates,
+                        datasets: [{
+                            label: 'こなした回数',
+                            data: dailyStats.taskCounts,
+                            backgroundColor: 'rgba(76, 175, 80, 0.5)',
+                            borderColor: 'rgba(76, 175, 80, 1)',
+                            borderWidth: 1
+                        }, {
+                            label: '稼いだポイント',
+                            data: dailyStats.earnedPoints,
+                            type: 'line', // ポイントは折れ線グラフで表示
+                            borderColor: '#FF9800',
+                            fill: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+            }
+
+            // --- 初回表示の実行 ---
+            updateUI();
+        });
+    </script>
+</body>
+</html>
